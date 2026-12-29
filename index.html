@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Romduell</title>
+<meta name="claude:search" content="Romskipspill for to spillere på samme skjerm, i fullskjerm på iPad med store knapper eller på PC med tastatur. Hver spiller har tre skip, skyter kuler og missiler, og skyter spørsmålsbokser i midten for å få spesialvåpen som slim, hacking, meteorstorm og skjold. Underveis kommer romvesener, og den som feller flest får en megastråle. Plomme mot petroleumsblått. Også kalt space shooter, duell, 2 player game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@500;700&display=swap">
+<style>
+:root{--p1:#5fe0c0;--p1d:#1c8f83;--p2:#ff7d6b;--p2d:#b23a4c;--sun:#ffd23f;--cream:#fff4dc;--ink:#1d0f22;--big:"Lilita One",Rubik,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:dark;background:#1d0f22;color:var(--cream);font:500 16px/1.35 Rubik,system-ui,sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage{position:fixed;inset:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#board{position:absolute;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.one{--c:var(--p1);--d:var(--p1d)} .two{--c:var(--p2);--d:var(--p2d)}
+
+/* Knapper */
+.btn{position:relative;display:grid;place-items:center;background:var(--c);color:var(--ink);box-shadow:0 calc(var(--u)*1.1) 0 var(--d);border-radius:50%}
+.btn svg{width:58%;height:58%;pointer-events:none}
+.btn.on{transform:translateY(calc(var(--u)*.9));box-shadow:0 calc(var(--u)*.2) 0 var(--d);background:var(--cream)}
+.missile,.missile.on{background:conic-gradient(var(--c) calc(var(--r,0)*1%),var(--d) 0)}
+.special{background:#8d7f86;box-shadow:0 calc(var(--u)*1.1) 0 #5d5059;font:400 calc(var(--s)*.62)/1 var(--big)}
+.special.has{background:var(--sun);box-shadow:0 calc(var(--u)*1.1) 0 #c9862b}
+.special.sup{background:var(--cream);box-shadow:0 calc(var(--u)*1.1) 0 #8f6bd6,0 0 0 calc(var(--u)*.9) #c7a6ff;animation:sup .5s ease-in-out infinite alternate}
+@keyframes sup{to{background:#c7a6ff}}
+.facing.ev .lives{opacity:.25}
+.special .lab{display:grid;place-items:center;width:100%;height:100%;pointer-events:none}
+.key{display:none;position:absolute;right:-5px;bottom:-5px;min-width:24px;height:24px;padding:0 6px;border-radius:7px;background:var(--ink);color:var(--cream);font:700 14px/24px Rubik,sans-serif;text-align:center;pointer-events:none}
+@media (hover:hover) and (pointer:fine){.key{display:block}}
+.lives{display:flex;gap:calc(var(--u)*1)}
+.lives img{display:block;width:calc(var(--u)*5);height:calc(var(--u)*4.5)}
+.lives img.gone{opacity:.2}
+.name{font:400 calc(var(--u)*4)/1 var(--big);color:var(--c)}
+
+/* Overfor hverandre: iPad og telefon */
+.facing .side{position:absolute;left:0;right:0;height:50%;bottom:0;pointer-events:none}
+.facing .side.two{bottom:auto;top:0;transform:rotate(180deg)}
+.facing .side>*{position:absolute;pointer-events:auto}
+.facing .L,.facing .R{width:calc(var(--u)*15);height:calc(var(--u)*15);border-radius:calc(var(--u)*3);bottom:calc(var(--u)*5)}
+.facing .L{left:calc(var(--u)*6)} .facing .R{right:calc(var(--u)*6)}
+.facing .missile,.facing .gun{width:calc(var(--u)*12);height:calc(var(--u)*12);bottom:calc(var(--u)*8.5)}
+.facing .missile{left:calc(var(--u)*24)} .facing .gun{right:calc(var(--u)*24)}
+.facing .special{--s:calc(var(--u)*16);width:var(--s);height:var(--s);bottom:calc(var(--u)*3.5);left:calc(50% - var(--u)*8)}
+.facing .name{left:calc(var(--u)*24);width:calc(var(--u)*12);bottom:calc(var(--u)*1.6);text-align:center}
+.facing .lives{top:calc(var(--u)*6.6);left:calc(var(--u)*13)}
+.facing .two .key{transform:rotate(180deg);right:auto;bottom:auto;left:-5px;top:-5px}
+
+/* Side om side: PC */
+.sideways .side{position:absolute;bottom:0;left:0;width:50%;height:calc(var(--u)*15);display:flex;align-items:center;gap:calc(var(--u)*2);padding:0 calc(var(--u)*2.500) calc(var(--u)*1);background:#062a33}
+.sideways .side.two{left:50%;flex-direction:row-reverse;background:#35102f}
+.sideways .btn{flex:none;--s:calc(var(--u)*10);width:var(--s);height:var(--s)}
+.sideways .L,.sideways .R{border-radius:calc(var(--u)*2);--s:calc(var(--u)*8.500)}
+.sideways .one .L svg,.sideways .one .R svg{transform:rotate(90deg)}
+.sideways .two .L svg,.sideways .two .R svg{transform:rotate(-90deg)}
+.sideways .two .R{order:-1}
+.sideways .lives{margin-inline:auto}
+.sideways .one .name{order:-2}.sideways .two .name{order:-2}
+
+#pause{position:absolute;z-index:3;width:40px;height:40px;border-radius:12px;background:var(--ink);display:grid;place-items:center}
+#pause svg{width:20px;height:20px}
+.facing #pause{left:6px;top:calc(50% - 20px)}
+.sideways #pause{left:calc(50% - 20px);top:8px}
+
+/* Meny */
+#menu{position:absolute;inset:0;z-index:10;display:grid;place-items:center;overflow-y:auto;padding:16px;background:rgba(29,15,34,.72);touch-action:pan-y}
+#menu[hidden]{display:none}
+.card{width:min(620px,100%);margin:auto;background:var(--cream);color:var(--ink);border-radius:24px;padding:clamp(18px,4vw,30px);touch-action:pan-y}
+h1{margin:0;font:400 clamp(36px,7vw,52px)/1.05 var(--big)}
+.card p{margin:6px 0 16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#ecd9b8}
+.seg button{min-height:46px;border-radius:11px;background:none;padding:4px 8px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
+.how{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;margin:14px 0}
+.how b{color:#0f6d64}.how div+div b{color:#a8293f}
+kbd{display:inline-block;min-width:24px;padding:0 6px;border-radius:6px;background:var(--ink);color:var(--cream);font:700 14px/24px Rubik,sans-serif;text-align:center}
+.how span{display:block;margin-top:4px}
+.touch{display:block;margin:14px 0}
+.bon{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px 16px;margin:0 0 18px;padding:0;list-style:none;font-size:15px;line-height:1.25}
+.bon li{display:grid;grid-template-columns:38px 1fr;gap:10px;align-items:center}
+.bon i{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--sun)}
+.bon .su{background:#c7a6ff}.bon svg{width:24px;height:24px}.bon b{display:block}
+.go{display:flex;flex-wrap:wrap;gap:10px}
+.go button{min-height:52px;padding:0 22px;border-radius:14px;background:#ecd9b8}
+.go #start{flex:1 1 180px;background:var(--p2);font:400 24px/1 var(--big)}
+.go [hidden]{display:none}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Romduell">
+<meta name="theme-color" content="#1d0f22">
+<style>@media (display-mode:standalone){#full{display:none!important}}</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" role="img" aria-label="Spillbrett med to romskip"></canvas>
+  <div id="board"></div>
+  <div id="menu"><div class="card">
+    <h1 id="ttl">Romduell</h1>
+    <p id="sub">Skyt ned alle de tre skipene til motstanderen.</p>
+    <div class="seg" role="group" aria-label="Oppsett">
+      <button id="mF" data-m="facing">Overfor hverandre</button><button id="mS" data-m="sideways">Side om side</button>
+    </div>
+    <div id="how"></div>
+    <ul class="bon" id="bon"></ul>
+    <div class="go"><button id="start">Start</button><button id="resume" hidden>Fortsett</button><button id="full">Fullskjerm</button></div>
+  </div></div>
+</main>
+<script>
+{
+/* ---------- Tall å skru på ---------- */
+const T={
+  lives:3, hull:3,            // skip per spiller, kuletreff per skip
+  ship:.68,                   // størrelse på skipene (1 = første versjon)
+  drift:.14,                  // hvor fort skipet glir tilbake på iPad, andel av toppfart
+  gunEvery:.32,               // sekunder mellom kuler når knappen holdes inne
+  missileReload:5,            // sekunder
+  effect:5,                   // slim, forstørrelse, hacking, meteorstorm
+  shield:6, triple:6, homing:2, // skjold (s), trippelskudd (s), antall målsøkende missiler
+  boxHits:2, boxBack:7,       // treff for å åpne en boks, sekunder til den er tilbake
+  evFirst:40, evEvery:45,     // sekunder til første invasjon, og pause mellom dem
+  evTime:20, evBomb:1.3,      // hvor lenge romvesenene blir, sekunder mellom bombene deres
+  beamCharge:.7, beam:2       // megastrålen: oppladning og varighet i sekunder
+};
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const cv=$('#cv'),ctx=cv.getContext('2d'),board=$('#board'),TAU=Math.PI*2;
+const C={1:'#5fe0c0',2:'#ff7d6b',sun:'#ffd23f',cream:'#fff4dc',ink:'#1d0f22',slime:'#a6e22e',alien:'#c7a6ff'};
+const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- Tegninger ---------- */
+const svg=b=>`<svg viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`, F='fill="currentColor"', K='fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"';
+const ICON={
+  L:svg(`<path d="M18 3.5v17L4 12z" ${F}/>`), R:svg(`<path d="M6 3.5v17L20 12z" ${F}/>`),
+  missile:svg(`<path d="M12 0c3 2.6 4 5.4 4 8.5V17H8V8.5C8 5.4 9 2.6 12 0zM8 12l-4 5v3.5l4-2zM16 12l4 5v3.500l-4-2zM9.5 18.5h5L12 24z" ${F}/>`),
+  gun:svg(`<g ${F}><circle cx="12" cy="3.5" r="3"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="20.5" r="3"/></g>`)
+};
+const BONUS={
+  slime:{n:'Slim',t:'Fienden blir treg i 5 s',i:svg(`<path d="M3 4h18v7a2 2 0 01-4 0v-1a2 2 0 00-4 0v8a2.500 2.500 0 01-5 0v-6a2 2 0 00-3 0 1.500 1.500 0 01-2-1z" ${F}/><circle cx="18.500" cy="19" r="2.500" ${F}/>`)},
+  big:{n:'Forstørrer',t:'Fienden blir stor og tung i 5 s',i:svg(`<path d="M14 3h7v7M21 3l-7.500 7.500M10 21H3v-7M3 21l7.500-7.500" ${K}/>`)},
+  hack:{n:'Hacking',t:'Fiendens styring snus i 5 s',i:svg(`<path d="M3 8h16M14 3l5 5-5 5M21 16H5M10 11l-5 5 5 5" ${K}/>`)},
+  storm:{n:'Meteorstorm',t:'Stein og romsøppel mot fienden',i:svg(`<circle cx="8.500" cy="15.500" r="6" ${F}/><path d="M13 7l5-5M16 11l6-6M17.500 16l3.500-3.500" ${K}/>`)},
+  homing:{n:'Søkemissil',t:'De to neste missilene følger etter',i:svg(`<circle cx="12" cy="12" r="7" ${K}/><path d="M12 1v6M12 17v6M1 12h6M17 12h6" ${K}/>`)},
+  triple:{n:'Trippelskudd',t:'Tre kuler om gangen i 6 s',i:svg(`<path d="M12 21V4M9 20L4 6M15 20l5-14" ${K}/>`)},
+  shield:{n:'Skjold',t:'Stopper alt i 6 s, også ett missil',i:svg(`<path d="M12 1l9 3.500V11c0 6-4 10-9 12-5-2-9-6-9-12V4.500z" ${F}/>`)}
+};
+const BK=Object.keys(BONUS);
+const SUPER=svg(`<path d="M9.500 0h5v13h-5z" ${F}/><circle cx="12" cy="17.500" r="5.500" ${F}/><path d="M4 4v6M20 4v6M2 17.500h1M21 17.500h1" ${K}/>`);
+const SHIP={
+  1:`<rect x="10" y="98" width="48" height="66" rx="9" fill="#1c8f83"/><rect x="142" y="98" width="48" height="66" rx="9" fill="#146f69"/><path d="M20 116h26M20 130h26M154 116h26M154 130h26" stroke="#0a3f45" stroke-width="5" stroke-linecap="round"/><path d="M62 84H36V46M138 84h26V46" fill="none" stroke="#fff4dc" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 166V94c0-40 22-68 50-78 28 10 50 38 50 78v72z" fill="#5fe0c0"/><path d="M100 16c28 10 50 38 50 78v72h-34c10-50 6-110-16-150z" fill="#35b8a2"/><path d="M78 166v-42a22 22 0 0144 0v42z" fill="#0a3f45"/><path d="M86 126a14 14 0 0114-14" fill="none" stroke="#5fe0c0" stroke-width="5" stroke-linecap="round"/><circle cx="100" cy="28" r="19" fill="#fff4dc"/><circle cx="100" cy="28" r="10" fill="#ff7d6b"/>`,
+  2:`<path d="M72 92L22 82v18l50 12zM128 92l50-10v18l-50 12z" fill="#b23a4c"/><path d="M18 60v58M182 60v58" stroke="#fff4dc" stroke-width="11" stroke-linecap="round"/><path d="M28 112h16v20h112v-20h16v46H28z" fill="#8a2743"/><path d="M44 132h112v10H44z" fill="#b23a4c"/><path d="M66 150V72c0-32 14-52 34-60 20 8 34 28 34 60v78z" fill="#ff7d6b"/><path d="M100 12c20 8 34 28 34 60v78h-24c8-46 6-100-10-138z" fill="#dd5560"/><circle cx="100" cy="56" r="17" fill="#fff4dc"/><circle cx="100" cy="56" r="9" fill="#5a1e4a"/><path d="M86 104h28M86 118h28" stroke="#8a2743" stroke-width="6" stroke-linecap="round"/>`
+};
+const SPR={}; for(const p of [1,2]){SPR[p]=new Image();SPR[p].src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="500" height="450" viewBox="0 0 200 180">${SHIP[p]}</svg>`)}
+
+/* ---------- Knapper og meny ---------- */
+const NAME={L:'styring',R:'styring',missile:'missil',special:'spesialvåpen',gun:'kuler'};
+board.innerHTML=[2,1].map(p=>`<section class="side ${p===1?'one':'two'}" data-p="${p}" aria-label="Spiller ${p}">
+  <div class="name">${p}P</div>
+  ${['L','R','missile','special','gun'].map(k=>`${k==='missile'?'<div class="lives"></div>':''}<button class="btn ${k}" data-p="${p}" data-k="${k}" tabindex="-1" aria-label="Spiller ${p}: ${NAME[k]}">${k==='special'?'<span class="lab">S</span>':ICON[k]}<span class="key"></span></button>`).join('')}
+</section>`).join('')+`<button id="pause" aria-label="Pause">${svg(`<path d="M5 3h5v18H5zM14 3h5v18h-5z" ${F}/>`)}</button>`;
+$('#bon').innerHTML=BK.map(k=>`<li><i>${BONUS[k].i}</i><span><b>${BONUS[k].n}</b>${BONUS[k].t}</span></li>`).join('')+`<li><i class="su">${SUPER}</i><span><b>Megastråle</b>Til den som feller flest romvesener</span></li>`;
+const btnOf=(p,k)=>$(`.btn[data-p="${p}"][data-k="${k}"]`);
+
+/* ---------- Bane ----------
+   Alt regnes i en egen verden: x er sidelengs, y går fra spiller 2 (0) til spiller 1 (L).
+   På PC dreies hele verdenen 90 grader når den tegnes. */
+let mode='facing',u=6,W=100,L=133,ox=0,oy=0,dpr=1,sky=null;
+const home=p=>{const e=mode==='facing'?29:11;return p===1?L-e:e};
+const wallOff=()=>mode==='facing'?14:18;
+const wave=(x,t)=>Math.sin(x*.2+t*1.6)*2.2*clamp(Math.min(x-9,W-9-x)/10,0,1);
+const wallY=(p,x,t)=>L/2+(p===1?1:-1)*(wallOff()+wave(x,t));
+function world(c){const s=u*dpr; mode==='facing'?c.setTransform(s,0,0,s,ox*dpr,oy*dpr):c.setTransform(0,s,-s,0,(ox+L*u)*dpr,oy*dpr)}
+function layout(){
+  const r=board.getBoundingClientRect(),w=r.width,h=r.height,oW=W,oL=L; if(!w||!h) return;
+  dpr=Math.min(devicePixelRatio||1,2); ox=r.left; oy=r.top;
+  if(mode==='facing'){u=Math.min(w/100,h/133);W=w/u;L=h/u}
+  else{u=Math.min(w/165,h/100);W=h/u-15;L=w/u}
+  board.style.setProperty('--u',u+'px');
+  cv.width=Math.round(innerWidth*dpr); cv.height=Math.round(innerHeight*dpr);
+  for(const a of [...G.shots,...G.bits]){a.x*=W/oW;a.y*=L/oL}
+  for(const p of [1,2]){const q=G.p[p];q.x*=W/oW;q.d=0}
+  paintSky();
+}
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const STARS=Array.from({length:110},()=>[rnd(),rnd(),rnd()]);
+function paintSky(){
+  sky=document.createElement('canvas');sky.width=cv.width;sky.height=cv.height;
+  const c=sky.getContext('2d');world(c);
+  const g=(a,b,p,q)=>{const k=c.createLinearGradient(0,a,0,b);k.addColorStop(0,p);k.addColorStop(1,q);return k};
+  c.fillStyle=g(0,L/2,'#35102f','#642350');c.fillRect(-60,-60,W+120,L/2+60);
+  c.fillStyle=g(L/2,L,'#0d5a60','#062a33');c.fillRect(-60,L/2,W+120,L/2+60);
+  const planet=(x,y,r,a,b,d,ring)=>{c.save();c.translate(x,y);
+    c.fillStyle=a;c.beginPath();c.arc(0,0,r,0,TAU);c.fill();
+    c.save();c.clip();c.fillStyle=b;c.beginPath();c.arc(r*.7,r*.2,r*1.05,0,TAU);c.fill();c.restore();
+    c.fillStyle=d;for(const [i,j,k] of [[-.55,-.3,.16],[-.35,.4,.1],[.1,-.6,.08]]){c.beginPath();c.arc(i*r,j*r,k*r,0,TAU);c.fill()}
+    if(ring){c.strokeStyle=d;c.lineWidth=r*.09;c.beginPath();c.ellipse(0,0,r*1.6,r*.34,-.3,0,TAU);c.stroke()} c.restore()};
+  planet(W*.84,L*.29,13,'#7a3060','#6a2856','#8f3f70',1); planet(W*.15,L*.71,11,'#14676b','#105b61','#1f7c7c',0);
+  c.fillStyle=C.cream;for(const [a,b,s] of STARS){c.globalAlpha=.25+s*.6;c.beginPath();c.arc(a*W,b*L,.08+s*.25,0,TAU);c.fill()}
+}
+
+/* ---------- Spilltilstand ---------- */
+const player=id=>({id,f:id===1?-1:1,x:W/2,d:0,vx:0,vd:0,hull:T.hull,lives:T.lives,charge:0,cool:0,gun:1,inv:0,safe:0,dead:0,zap:0,scale:T.ship,bonus:null,sup:false,beam:null,homing:0,fx:{slime:0,big:0,hack:0,storm:0,shield:0,triple:0},stormT:0,msg:null});
+const G={state:'menu',t:0,count:0,over:0,belt:0,shake:0,shots:[],bits:[],boxes:[],ev:null,next:0,p:{1:player(1),2:player(2)}};
+const reset=()=>{G.p={1:player(1),2:player(2)};G.shots=[];G.bits=[];G.boxes=[0,1,2,3].map(()=>({hp:T.boxHits,off:0}));G.over=0;G.shake=0;G.ev=null;G.next=T.evFirst};
+const sy=q=>home(q.id)+q.f*q.d, foe=q=>G.p[3-q.id];
+const boxX=i=>((i*(W+14)/4+G.belt)%(W+14))-7;
+const say=(q,s,col)=>q.msg={s,t:1.9,col:col||C.cream};
+
+/* ---------- Styring ---------- */
+const held={1:{},2:{}}; // held[spiller][handling] = Set av kilder
+const hold=(p,a,src,on)=>{const s=held[p][a]||(held[p][a]=new Set());on?s.add(src):s.delete(src)};
+const is=(p,a)=>(held[p][a]?.size||0)>0;
+const lift=()=>{held[1]={};held[2]={};for(const b of $$('.btn.on'))b.classList.remove('on')};
+/* Taster peker i skjermretning og oversettes etter oppsett */
+const DIR={KeyW:[1,'up'],KeyA:[1,'left'],KeyS:[1,'down'],KeyD:[1,'right'],ArrowUp:[2,'up'],ArrowLeft:[2,'left'],ArrowDown:[2,'down'],ArrowRight:[2,'right']};
+const ACT={KeyF:[1,'gun'],KeyG:[1,'missile'],KeyH:[1,'special'],Comma:[2,'gun'],Period:[2,'missile'],Slash:[2,'special']};
+const toAct=(p,dir)=>mode==='facing'
+  ?{left:'xm',right:'xp',up:p===1?'fwd':'back',down:p===1?'back':'fwd'}[dir]
+  :{up:'xm',down:'xp',right:p===1?'fwd':'back',left:p===1?'back':'fwd'}[dir];
+const sideAct=(p,k)=>(k==='L')===(p===1)?'xm':'xp';
+function press(p,k){ if(G.state==='play'){ if(k==='special')useSpecial(G.p[p]); if(k==='missile')fireMissile(G.p[p]); } }
+for(const b of $$('.btn')){
+  const p=+b.dataset.p,k=b.dataset.k,a=k==='L'||k==='R'?sideAct(p,k):k;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{} hold(p,a,'b'+e.pointerId,true);if(k==='L'||k==='R')hold(p,k,e.pointerId,true);b.classList.add('on');press(p,k)});
+  for(const t of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t,e=>{hold(p,a,'b'+e.pointerId,false);if(k==='L'||k==='R')hold(p,k,e.pointerId,false);if(!is(p,a))b.classList.remove('on')});
+}
+for(const t of ['keydown','keyup']) addEventListener(t,e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey) return; const on=t==='keydown';
+  if(on&&!e.repeat&&(e.code==='KeyP'||e.code==='Escape')){if(G.state==='play'||G.state==='count')pause();else if(G.state==='pause')resume();return}
+  const m=DIR[e.code]||ACT[e.code]; if(!m||(G.state!=='play'&&G.state!=='count'&&on)) return; e.preventDefault(); if(e.repeat) return;
+  const [p,x]=m,a=DIR[e.code]?toAct(p,x):x; hold(p,a,e.code,on);
+  const k=a==='xm'||a==='xp'?(sideAct(p,'L')===a?'L':'R'):a, b=btnOf(p,k); if(b) b.classList.toggle('on',is(p,a));
+  if(on) press(p,a);
+});
+addEventListener('blur',()=>{lift();if(G.state==='play')pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state==='play')pause()});
+for(const t of ['contextmenu','gesturestart','dblclick']) document.addEventListener(t,e=>e.preventDefault());
+
+/* ---------- Våpen ---------- */
+function fireGun(q){
+  if(q.cool>0) return; q.cool=T.gunEvery; q.gun=-q.gun;
+  const v=L*.95,y=sy(q)+q.f*7*q.scale,one=(x,vx)=>G.shots.push({k:'b',o:q.id,x,y,vx,vy:q.f*v,r:1});
+  if(q.fx.triple>0){one(q.x,0);one(q.x-3,-v*.17);one(q.x+3,v*.17)} else one(q.x+q.gun*(q.id===1?6.5:8)*q.scale,0);
+}
+function fireMissile(q){
+  if(q.dead>0||q.charge<1) return; q.charge=0; const h=q.homing>0; if(h)q.homing--;
+  G.shots.push({k:'m',o:q.id,x:q.x,y:sy(q)+q.f*9*q.scale,vx:0,vy:q.f*L*.25,r:2,h});
+}
+function useSpecial(q){
+  if(q.dead>0||q.beam) return; if(q.sup){q.sup=false;q.beam={c:T.beamCharge,t:T.beam};say(foe(q),'Pass opp!',C.sun);return}
+  const b=q.bonus; if(!b) return; q.bonus=null; const e=foe(q);
+  if(b==='slime') G.shots.push({k:'s',o:q.id,x:q.x,y:sy(q)+q.f*9,vx:0,vy:q.f*L*.8,r:3});
+  else if(b==='storm'){q.fx.storm=T.effect;q.stormT=0;say(e,'Meteorstorm!',C.sun)}
+  else if(b==='homing'){q.homing=T.homing;q.charge=1;say(q,'Søkemissil ladet')}
+  else if(b==='triple'){q.fx.triple=T.triple;say(q,'Trippelskudd')}
+  else if(b==='shield'){q.fx.shield=T.shield;say(q,'Skjold')}
+  else{ray(q,e,b==='hack'?C.slime:C.sun);curse(e,b)}
+}
+const CURSE={slime:'Slimet ned!',big:'Forstørret!',hack:'Hacket!'};
+function curse(e,b){ if(e.dead>0) return; if(e.fx.shield>0) return say(e,'Blokkert'); e.fx[b]=T.effect; say(e,CURSE[b],b==='big'?C.sun:C.slime) }
+function ray(q,e,col){G.bits.push({k:'ray',x:q.x,y:sy(q)+q.f*8,x2:e.x,y2:sy(e),c:col,t:.45,T:.45})}
+function boom(x,y,n,cols,v){for(let i=0;i<n&&G.bits.length<260;i++){const a=rand(0,TAU),s=rand(.2,1)*v,t=rand(.3,.9);G.bits.push({k:'p',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,r:rand(.4,1.5),c:cols[i%cols.length],t,T:t})}}
+function hit(q){
+  if(q.dead>0||q.safe>0||q.inv>0) return;
+  if(q.fx.shield>0) return boom(q.x,sy(q),4,[C.cream],14);
+  q.hull--;q.inv=.35;G.shake=Math.max(G.shake,.6);boom(q.x,sy(q),8,[C.sun,C.cream],22);
+  if(q.hull<=0) lose(q);
+}
+function missileHit(q){
+  if(q.dead>0||q.safe>0) return;
+  if(q.fx.shield>0){q.fx.shield=0;boom(q.x,sy(q),24,[C.cream,C[q.id]],34);return say(q,'Missil stoppet')}
+  lose(q);
+}
+function lose(q){
+  boom(q.x,sy(q),60,[C[q.id],C.sun,C.cream,'#ff9d3b'],46);G.shake=2.2;
+  q.lives--;q.dead=1.4;q.beam=null;q.homing=0;for(const k in q.fx)q.fx[k]=0;
+  if(q.lives<=0&&!G.over) G.over=1.6;
+}
+function openBox(b,q,x,all){
+  b.hp-=all?9:1; boom(x,L/2,5,[C.sun],16); if(b.hp>0) return;
+  b.off=T.boxBack; boom(x,L/2,18,[C.sun,'#e9a83a',C.cream],28);
+  let k;do k=BK[Math.random()*BK.length|0];while(k===q.last); q.last=q.bonus=k; say(q,BONUS[k].n+' klar',C.sun);
+}
+
+/* ---------- Invasjon ----------
+   Romvesenene holder til midt på banen og er like langt unna begge. Tre enkle mønstre. */
+function startEvent(){
+  const cols=clamp(Math.floor((W-30)/11),6,9),al=[];
+  for(let r=0;r<4;r++)for(let c=0;c<cols;c++)al.push({r,c,i:al.length,x:-99,y:L/2,up:true});
+  G.boxes.forEach((b,i)=>{if(b.off<=0)boom(boxX(i),L/2,10,[C.sun,C.cream],20)});
+  G.ev={pat:Math.random()*3|0,t:-2,cols,al,n:{1:0,2:0},bomb:T.evBomb,done:0,win:0};
+}
+function placeAliens(ev){
+  const t=Math.max(0,ev.t),n=ev.al.length,out=Math.floor(n*.62),amp=Math.max(0,W/2-ev.cols*4.25-7);
+  const e=ev.done>0?1-ev.done/1.3:clamp(-ev.t/2,0,1);
+  for(const a of ev.al){
+    const cx=(a.c-(ev.cols-1)/2)*8.5,row=[-9,-3.4,3.4,9][a.r]; let x,y;
+    if(ev.pat===0){const k=(t*.22+.25)%1;x=cx+Math.round((k<.5?4*k-1:3-4*k)*amp/2.5)*2.5;y=row}
+    else if(ev.pat===1){x=cx+Math.sin(t*.8)*amp;y=row*.85+Math.sin(t*2.6+a.c*.9)*2}
+    else{const o=a.i<out,k=o?a.i/out:(a.i-out)/(n-out),w=k*TAU+t*(o?.55:-.7),rx=Math.min(W/2-9,62)*(o?1:.62);x=Math.cos(w)*rx;y=Math.sin(w)*(o?9:4)}
+    a.x=W/2+x+(a.r%2?1:-1)*e*e*W*1.2; a.y=L/2+y;
+  }
+}
+function kill(a,q){a.up=false;G.ev.n[q.id]++;boom(a.x,a.y,9,[C.alien,C[q.id],C.cream],22)}
+function stepEvent(dt){
+  if(!G.ev){if(G.over<=0&&(G.next-=dt)<=0)startEvent();return}
+  const ev=G.ev; ev.t+=dt; placeAliens(ev);
+  if(ev.done>0){if((ev.done-=dt)<=0){G.ev=null;G.next=T.evEvery;for(const b of G.boxes)Object.assign(b,{hp:T.boxHits,off:0,age:0})}return}
+  if(ev.t<=0) return;
+  const up=ev.al.filter(a=>a.up);
+  if((ev.bomb-=dt)<=0&&up.length){ev.bomb=T.evBomb;for(const o of [1,2]){const a=up[Math.random()*up.length|0];G.shots.push({k:'z',o,x:a.x,y:a.y,vx:0,vy:G.p[o].f*L*.28,r:1.2})}}
+  if(!up.length||ev.t>T.evTime){
+    ev.done=1.3; const d=ev.n[1]-ev.n[2]; ev.win=d>0?1:d<0?2:0;
+    if(ev.win) G.p[ev.win].sup=true;
+    else for(const q of [G.p[1],G.p[2]]) q.bonus=q.bonus||BK[Math.random()*BK.length|0];
+  }
+}
+/* Megastrålen: lades kort, og koster motstanderen et skip ved treff */
+function stepBeam(q,dt){
+  const b=q.beam; if(!b||q.dead>0) return; if(b.c>0){b.c-=dt;return}
+  if((b.t-=dt)<=0){q.beam=null;return}
+  const e=foe(q); G.shake=Math.max(G.shake,.8);
+  if(e.dead>0||e.safe>0||Math.abs(e.x-q.x)>4.5+6*e.scale) return;
+  if(e.fx.shield>0){e.fx.shield=0;e.safe=1.2;boom(e.x,sy(e),24,[C.cream,C[e.id]],34);say(e,'Strålen stoppet')} else lose(e);
+}
+
+/* ---------- Ett steg ---------- */
+function step(dt){
+  G.t+=dt;G.belt+=W*.05*dt;G.shake=Math.max(0,G.shake-dt*5);
+  const live=G.state==='play'; if(live){stepEvent(dt);stepBeam(G.p[1],dt);stepBeam(G.p[2],dt)}
+  for(const q of [G.p[1],G.p[2]]){
+    if(q.msg&&(q.msg.t-=dt)<=0) q.msg=null;
+    if(q.dead>0){ if(q.lives>0&&(q.dead-=dt)<=0){q.dead=0;q.hull=T.hull;q.x=W/2;q.d=q.vx=q.vd=0;q.safe=2} continue }
+    for(const k in q.fx) q.fx[k]=Math.max(0,q.fx[k]-dt);
+    for(const k of ['cool','inv','safe','zap']) q[k]=Math.max(0,q[k]-dt);
+    if(live) q.charge=Math.min(1,q.charge+dt/T.missileReload);
+    const {slime,big,hack}=q.fx, both=mode==='facing'&&is(q.id,'xm')&&is(q.id,'xp');
+    let mx=is(q.id,'xp')-is(q.id,'xm'), mf=both?1:is(q.id,'fwd')-is(q.id,'back');
+    if(hack>0){mx=-mx;mf=-mf}
+    q.scale+=(T.ship*(big>0?1.75:1)-q.scale)*Math.min(1,dt*6);
+    const top=(30+W*.32)*(slime>0?.35:1)*(big>0?.75:1)*(q.beam?.45:1), grip=big>0?2.2:slime>0?6:11;
+    q.vx+=(mx*top-q.vx)*Math.min(1,dt*grip);
+    let td=mf*top*.6; if(!mf&&mode==='facing') td=-Math.min(q.d*3,top*T.drift);  // på iPad glir skipet tilbake når du slipper
+    q.vd+=(td-q.vd)*Math.min(1,dt*(q.zap>0?3:grip));
+    const m=9*q.scale; q.x+=q.vx*dt; if(q.x<m||q.x>W-m){q.x=clamp(q.x,m,W-m);q.vx=0}
+    q.d+=q.vd*dt; if(q.d<0){q.d=0;q.vd=Math.max(0,q.vd)}
+    const lim=Math.abs(wallY(q.id,q.x,G.t)-home(q.id))-8*q.scale-1;
+    if(q.d>Math.max(0,lim)){ q.d=Math.max(0,lim); if(lim>0||mf>0){q.vd=-top*.8; if(q.zap<=0&&live){q.zap=.9;boom(q.x,wallY(q.id,q.x,G.t),14,[C.sun,C.cream],30);if(q.safe<=0)say(q,'Støt!',C.sun);hit(q)}} }
+    if(live&&q.dead<=0&&is(q.id,'gun')) fireGun(q);
+    if(q.fx.storm>0&&(q.stormT-=dt)<=0){
+      q.stormT=.38*100/Math.max(80,W); const e=foe(q),x=rand(4,W-4);
+      G.shots.push({k:'r',o:q.id,x,y:L/2+q.f*rand(0,6),vx:(e.x-x)*rand(0,.5),vy:q.f*L*rand(.24,.4),r:rand(2,4),junk:Math.random()<.4,a:rand(0,TAU),va:rand(-3,3),sh:Array.from({length:8},()=>rand(.75,1.1))});
+    }
+  }
+  for(const s of G.shots){
+    const q=G.p[s.o],e=foe(q),ey=sy(e); s.py=s.y;
+    if(s.k==='m'){ s.vy=clamp(s.vy+q.f*L*.7*dt,-L*.85,L*.85); if(s.h&&e.dead<=0&&(ey-s.y)*q.f>0){s.vy=clamp(s.vy,-L*.55,L*.55);s.vx+=(clamp((e.x-s.x)*3,-L*.45,L*.45)-s.vx)*Math.min(1,dt*4)}
+      if(Math.random()<dt*40) G.bits.push({k:'p',x:s.x,y:s.y-q.f*3,vx:rand(-3,3),vy:-q.f*8,r:rand(.5,1),c:s.h?C.sun:C.cream,t:.35,T:.35}) }
+    if(s.k==='s'){ s.vx=(e.x-s.x)*5; }
+    if(s.k==='r') s.a+=s.va*dt;
+    s.x+=s.vx*dt; s.y+=s.vy*dt;
+    const ev=G.ev;
+    if(ev&&ev.t>0&&ev.done<=0&&(s.k==='b'||s.k==='m')){const a=ev.al.find(a=>a.up&&Math.hypot(a.x-s.x,a.y-s.y)<2.9+s.r*.5);
+      if(a){s.gone=1;kill(a,q);if(s.k==='m'){boom(s.x,s.y,26,[C.sun,C.cream],40);for(const o of ev.al)if(o.up&&Math.hypot(o.x-s.x,o.y-s.y)<10)kill(o,q)}}}
+    if(!ev&&(s.k==='b'||s.k==='m')&&Math.abs(s.y-L/2)<5.5+Math.abs(s.y-s.py)) G.boxes.forEach((b,i)=>{const x=boxX(i);if(!s.gone&&b.off<=0&&Math.abs(s.x-x)<5.5+s.r*.5){s.gone=1;openBox(b,q,x,s.k==='m')}});
+    if(s.k==='b'&&!s.gone) for(const r of G.shots) if(r.k==='r'&&r.o!==s.o&&!r.gone&&Math.hypot(r.x-s.x,r.y-s.y)<r.r+1.8){r.gone=s.gone=1;boom(r.x,r.y,8,['#b9a4a0',C.sun],18);break}
+    if(!s.gone&&e.dead<=0&&Math.hypot((s.x-e.x)*.92,s.y-ey)<7*e.scale+s.r){
+      s.gone=1; s.k==='m'?missileHit(e):s.k==='s'?(boom(s.x,s.y,14,[C.slime],20),curse(e,'slime')):(hit(e),s.k==='r'&&boom(s.x,s.y,8,['#b9a4a0'],18));
+    }
+    if(s.y<-8||s.y>L+8||s.x<-12||s.x>W+12) s.gone=1;
+  }
+  G.shots=G.shots.filter(s=>!s.gone);
+  for(const b of G.boxes) if(b.off>0&&(b.off-=dt)<=0){b.off=0;b.hp=T.boxHits;b.age=0} else b.age=Math.min(1,(b.age??1)+dt*3);
+  for(const b of G.bits){b.t-=dt;if(b.k==='p'){b.x+=b.vx*dt;b.y+=b.vy*dt}} G.bits=G.bits.filter(b=>b.t>0);
+  if(G.over>0&&(G.over-=dt)<=0) finish();
+}
+
+/* ---------- Tegning ---------- */
+/* Enøyde maneter, to og to vendt mot hver sin spiller */
+function drawAliens(){
+  const ev=G.ev; if(!ev) return;
+  for(const a of ev.al){ if(!a.up) continue; const f=a.y<L/2?-1:1,w=Math.sin(G.t*6+a.i)*.5,near=G.p[f===1?1:2];
+    ctx.save();ctx.translate(a.x,a.y);ctx.scale(1,f);
+    ctx.strokeStyle='#8f6bd6';ctx.lineWidth=.8;ctx.lineCap='round';for(const x of [-1.7,0,1.7]){ctx.beginPath();ctx.moveTo(x,.8);ctx.quadraticCurveTo(x+w,2.2,x-w,3.2);ctx.stroke()}
+    ctx.fillStyle=C.alien;ctx.beginPath();ctx.arc(0,0,2.7,Math.PI,TAU);ctx.quadraticCurveTo(2.8,1.6,0,1.6);ctx.quadraticCurveTo(-2.8,1.6,-2.7,0);ctx.fill();
+    dot(0,-.4,1.35,'#fff');dot(clamp((near.x-a.x)*.02,-.5,.5),.05,.65,C.ink);ctx.restore() }
+}
+function drawEvent(){
+  const ev=G.ev; if(!ev) return;
+  for(const p of [1,2]){const y=L/2+(p===1?1:-1)*(mode==='facing'?27:33);
+    if(ev.done>0) text(ev.win===p?'Megastråle klar!':ev.win?`${ev.n[p]} mot ${ev.n[3-p]}`:'Likt! Bonus til begge',W/2,y,6,p,ev.win===p?C.sun:C.cream);
+    else if(ev.t<0) text('Invasjon!',W/2,y,8.500,p,C.alien);
+    else{ctx.globalAlpha=.6;text(String(ev.n[p]),W/2,y,12,p,C[p]);ctx.globalAlpha=1} }
+}
+function drawBeam(q){
+  const b=q.beam; if(!b||q.dead>0) return; const y=sy(q)+q.f*7*q.scale,e=q.f===1?L+20:-20,x=q.x;
+  const bar=(w,c,a)=>{ctx.globalAlpha=a;ctx.fillStyle=c;ctx.fillRect(x-w/2,Math.min(y,e),w,Math.abs(e-y))};
+  if(b.c>0){const k=1-b.c/T.beamCharge;bar(.5+Math.random()*.4,C[q.id],.7);ctx.globalAlpha=1;dot(x,y,1+k*4,C[q.id]);dot(x,y,.5+k*2.500,'#fff')}
+  else{const w=Math.min(1,b.t*5)*(1+Math.sin(G.t*50)*.07);bar(12*w,C[q.id],.35);bar(8*w,C[q.id],.9);bar(4.500*w,'#fff',1);ctx.globalAlpha=1;dot(x,y,5*w,C.cream)}
+  ctx.globalAlpha=1;
+}
+const upright=p=>mode==='facing'?(p===2?Math.PI:0):-Math.PI/2;
+const path=(pts)=>{ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath()};
+const dot=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill()};
+function text(s,x,y,size,p,col){ctx.save();ctx.translate(x,y);ctx.rotate(upright(p));ctx.font=`400 ${size}px "Lilita One",Rubik,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=size*.22;ctx.strokeStyle=C.ink;ctx.strokeText(s,0,0);ctx.fillStyle=col;ctx.fillText(s,0,0);ctx.restore()}
+function drawWall(p){
+  const col=C[p],n=Math.ceil(W/2);ctx.lineCap='round';ctx.beginPath();
+  for(let i=0;i<=n;i++){const x=8+(W-16)*i/n;ctx.lineTo(x,wallY(p,x,G.t))}
+  ctx.globalAlpha=.3;ctx.strokeStyle=col;ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;ctx.strokeStyle=C.cream;ctx.lineWidth=.55;ctx.stroke();
+  const m=Math.max(4,Math.round(W/26));
+  for(let i=0;i<m;i++){const x=8+(W-16)*(i+.5)/m,y=wallY(p,x,G.t),k=i%2?-1:1,q=5;if(Math.sin(G.t*7+i*2.3+p)<-.75) continue;
+    ctx.fillStyle=C.sun;path([[x+k*1.5,y-q],[x-k*1.75,y+.6],[x+k*.1,y+.6],[x-k*1.5,y+q],[x+k*1.9,y-.7],[x+k*.1,y-.7]]);ctx.fill()}
+  for(const x of [6,W-6]){const y=wallY(p,x,G.t),a=G.t*.8;ctx.fillStyle=col;path(Array.from({length:18},(_,i)=>{const r=i%2?3.8:5.1;return [x+Math.cos(a+i*TAU/18)*r,y+Math.sin(a+i*TAU/18)*r]}));ctx.fill();dot(x,y,3.3,C.ink);dot(x,y,2,C.cream);dot(x,y,1,col)}
+}
+/* Kantstrekene viser hvor ladet missilet er, fylles bakfra */
+function drawTicks(q){
+  const a=q.id===1?L-2:2,b=wallY(q.id,0,0)-q.f*7,n=15; ctx.lineWidth=.55;ctx.lineCap='round';
+  for(let i=0;i<n;i++){const y=a+(b-a)*Math.pow(i/(n-1),1.6),on=q.charge>=(i+1)/n;ctx.strokeStyle=on?(q.charge>=1?C.sun:C[q.id]):C.cream;ctx.globalAlpha=on?1:.18;
+    for(const x of [1.4,W-4.2]){ctx.beginPath();ctx.moveTo(x,y+.3);ctx.lineTo(x+2.8,y-.3);ctx.stroke()}} ctx.globalAlpha=1;
+}
+function drawShip(q){
+  if(q.dead>0) return; const y=sy(q),s=q.scale; if(q.safe>0&&Math.sin(G.t*28)<-.2) return;
+  ctx.save();ctx.translate(q.x,y);ctx.rotate(q.f===1?Math.PI:0);ctx.scale(s,s);ctx.rotate(clamp(-q.f*q.vx*.0022,-.2,.2));
+  const fl=(x,w,h)=>{ctx.fillStyle=q.fx.slime>0?C.slime:C.sun;path([[x-w,6.8],[x+w,6.8],[x,6.8+h*(.75+.25*Math.sin(G.t*30+x))]]);ctx.fill()}, k=1+Math.max(0,q.vd)*.04;
+  if(q.id===1){fl(-6.6,1.500,3.200*k);fl(6.6,1.500,3.200*k);fl(0,2.2,4*k)} else{fl(-3.500,1.4,3.500*k);fl(3.500,1.4,3.500*k)}
+  if(SPR[q.id].complete) ctx.drawImage(SPR[q.id],-10,-9.200,20,18);
+  if(q.inv>0){ctx.globalAlpha=.6;dot(0,0,8,'#fff');ctx.globalAlpha=1}
+  if(q.fx.slime>0){for(const [a,b,r] of [[-5,-1,3],[0,-4,3.500],[4.500,1,3.200],[-1,3,3],[6,5,1.800],[-6.500,5,2]])dot(a,b+Math.sin(G.t*3+a)*.4,r,C.slime);dot(-1,-5,.8,'#e6ffb0');dot(-5.500,-2,.6,'#e6ffb0')}
+  if(q.fx.hack>0){ctx.strokeStyle=C.slime;ctx.lineWidth=.6;for(let i=0;i<4;i++){const a=(G.t*14+i*5)%18-9;ctx.globalAlpha=.8;ctx.beginPath();ctx.moveTo(-9+Math.sin(i*9+G.t*20)*2,a);ctx.lineTo(9+Math.sin(i*5+G.t*17)*2,a);ctx.stroke()}ctx.globalAlpha=1}
+  if(q.fx.shield>0){const blink=q.fx.shield<1.500&&Math.sin(G.t*20)<0;ctx.globalAlpha=blink?.1:.22;dot(0,0,12.500,C.cream);ctx.globalAlpha=blink?.4:1;ctx.strokeStyle=C.cream;ctx.lineWidth=.7;ctx.beginPath();ctx.arc(0,0,12.500,0,TAU);ctx.stroke();ctx.globalAlpha=1}
+  ctx.restore();
+  const side=q.x>W-22?-1:1; for(let i=0;i<T.hull;i++) dot(q.x+side*13*s,y+(i-1)*3.2,1.05,i<q.hull?C[q.id]:'rgba(255,244,220,.22)');
+}
+function drawShot(s){
+  const f=G.p[s.o].f;
+  if(s.k==='b'){ctx.strokeStyle=C[s.o];ctx.lineWidth=2;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.vx*.016,s.y-s.vy*.016);ctx.stroke();dot(s.x,s.y,.7,'#fff');return}
+  if(s.k==='z'){dot(s.x,s.y,1.700,'#8f6bd6');dot(s.x,s.y,1,'#fff');return}
+  ctx.save();ctx.translate(s.x,s.y);
+  if(s.k==='m'){ctx.rotate(Math.atan2(s.vy,s.vx)+Math.PI/2);const z=1.15;ctx.scale(z,z);ctx.fillStyle='#ff9d3b';path([[-1.2,4],[1.2,4],[0,6.500+Math.sin(G.t*40)]]);ctx.fill();ctx.fillStyle=G.p[s.o].id===1?'#1c8f83':'#b23a4c';path([[-1.6,.8],[-3.2,3.400],[-3.2,4.600],[-1.6,3.800]]);ctx.fill();path([[1.6,.8],[3.2,3.400],[3.2,4.600],[1.6,3.800]]);ctx.fill();ctx.fillStyle=C.cream;ctx.beginPath();ctx.moveTo(-1.700,4);ctx.lineTo(-1.700,-1.500);ctx.quadraticCurveTo(-1.500,-4,0,-5.200);ctx.quadraticCurveTo(1.500,-4,1.700,-1.500);ctx.lineTo(1.700,4);ctx.fill();ctx.fillStyle=s.h?C.sun:C[s.o];ctx.fillRect(-1.700,-.8,3.400,1.500)}
+  else if(s.k==='s'){dot(0,0,3+Math.sin(G.t*20)*.3,C.slime);dot(-1.800,-f*2.800,1.500,C.slime);dot(1.400,-f*4,1,C.slime);dot(-1,-1,.7,'#e6ffb0')}
+  else{ctx.rotate(s.a);if(s.junk){ctx.fillStyle='#6f8fae';ctx.fillRect(-s.r*1.500,-s.r*.45,s.r,s.r*.9);ctx.fillRect(s.r*.5,-s.r*.45,s.r,s.r*.9);ctx.fillStyle='#d9d2cf';ctx.fillRect(-s.r*.5,-s.r*.7,s.r,s.r*1.400);dot(0,0,s.r*.25,'#ff7d6b')}
+    else{ctx.fillStyle='#a08a86';path(s.sh.map((k,i)=>[Math.cos(i*TAU/8)*s.r*k,Math.sin(i*TAU/8)*s.r*k]));ctx.fill();dot(-s.r*.3,-s.r*.2,s.r*.24,'#7d6966');dot(s.r*.3,s.r*.3,s.r*.16,'#7d6966')}}
+  ctx.restore();
+}
+function drawBelt(){
+  const y=L/2;ctx.fillStyle=C.ink;ctx.fillRect(0,y-.9,W,1.800);ctx.fillStyle=C.cream;ctx.fillRect(0,y-1.200,W,.4);ctx.fillRect(0,y+.8,W,.4);
+  if(G.ev){if(G.ev.t>0&&G.ev.done<=0){const w=W*(1-G.ev.t/T.evTime);ctx.fillStyle=C.alien;ctx.fillRect((W-w)/2,y-.6,w,1.200)}return}
+  G.boxes.forEach((b,i)=>{if(b.off>0) return;ctx.save();ctx.translate(boxX(i),y);ctx.scale(b.age??1,b.age??1);if(b.hp<T.boxHits)ctx.rotate(.12);
+    const rr=(r,k,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect?ctx.roundRect(-r,-r,2*r,2*r,k):ctx.rect(-r,-r,2*r,2*r);ctx.fill()};
+    rr(5.500,1.300,'#e9a83a');rr(4.800,.9,'#c9862b');dot(0,0,4.300,C.sun);
+    ctx.rotate(mode==='facing'?(i%2?Math.PI:0):-Math.PI/2);ctx.fillStyle=C.ink;ctx.font='400 6.500px "Lilita One",Rubik,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',0,.3);
+    if(b.hp<T.boxHits){ctx.strokeStyle=C.ink;ctx.lineWidth=.4;ctx.beginPath();ctx.moveTo(-5,-3);ctx.lineTo(-2.500,-1.500);ctx.lineTo(-3,.5);ctx.lineTo(-.5,3);ctx.lineTo(-1,5);ctx.stroke()}
+    ctx.restore()});
+}
+function draw(){
+  ctx.setTransform(1,0,0,1,0,0); if(sky) ctx.drawImage(sky,0,0); world(ctx);
+  if(G.shake>0&&!matchMedia('(prefers-reduced-motion:reduce)').matches) ctx.translate(rand(-1,1)*G.shake*.5,rand(-1,1)*G.shake*.5);
+  const a=G.p[1],b=G.p[2]; drawTicks(a);drawTicks(b);drawWall(1);drawWall(2);drawBelt();drawAliens();drawBeam(a);drawBeam(b);
+  for(const s of G.shots) drawShot(s); drawShip(a);drawShip(b);
+  for(const p of G.bits){ctx.globalAlpha=clamp(p.t/p.T,0,1);if(p.k==='p')dot(p.x,p.y,p.r,p.c);else{ctx.strokeStyle=p.c;ctx.lineWidth=1.600;ctx.lineJoin='round';ctx.beginPath();for(let i=0;i<=12;i++){const j=i%12?rand(-2,2):0;ctx.lineTo(p.x+(p.x2-p.x)*i/12+j,p.y+(p.y2-p.y)*i/12)}ctx.stroke()}} ctx.globalAlpha=1;
+  for(const q of [a,b]){ if(!q.msg) continue; const y=sy(q),z=q.scale;
+    mode==='facing'?text(q.msg.s,clamp(q.x,24,W-24),y+q.f*(9*z+4.5),4.600,q.id,q.msg.col):text(q.msg.s,q.x>18?q.x-8*z-4:q.x+8*z+4,clamp(y,20,L-20),4.600,q.id,q.msg.col) }
+  if(G.state!=='menu') drawEvent();
+  if(G.state==='count') for(const p of [1,2]) text(String(Math.ceil(G.count)),W/2,p===1?L*.63:L*.37,18,p,C.cream);
+}
+const seen={};
+function hud(){
+  board.classList.toggle('ev',!!G.ev);
+  for(const p of [1,2]){const q=G.p[p],r=Math.round(q.charge*50)*2,sp=q.sup?'super':q.bonus,k=[r,sp,q.lives].join(); if(seen[p]===k) continue; seen[p]=k;
+    btnOf(p,'missile').style.setProperty('--r',r);
+    const s=btnOf(p,'special');s.classList.toggle('has',!!sp);s.classList.toggle('sup',q.sup);if(s.dataset.b!==String(sp)){s.dataset.b=String(sp);$('.lab',s).innerHTML=q.sup?SUPER:sp?BONUS[sp].i:'S'}
+    const l=$(`.side[data-p="${p}"] .lives`); if(l.dataset.n!==String(q.lives)){l.dataset.n=q.lives;l.setAttribute('aria-label',q.lives+' skip igjen');l.innerHTML=Array.from({length:T.lives},(_,i)=>`<img alt="" src="${SPR[p].src}" class="${i<q.lives?'':'gone'}">`).join('')}}
+}
+
+/* ---------- Flyt ---------- */
+const menu=$('#menu');
+function setMode(m){
+  mode=m;board.className=m;try{localStorage.setItem('romduell-oppsett',m)}catch{}
+  for(const b of $$('.seg button')) b.setAttribute('aria-pressed',String(b.dataset.m===m));
+  const lab=m==='facing'?{1:['A','D'],2:['→','←']}:{1:['W','S'],2:['↓','↑']},k={1:['G','H','F'],2:['.','-',',']};
+  for(const p of [1,2]) ['L','R','missile','special','gun'].forEach((n,i)=>$('.key',btnOf(p,n)).textContent=i<2?lab[p][i]:k[p][i-2]);
+  const keys=(n,mv,g,mi,s)=>`<div><b>${n}</b><span>${mv.map(x=>`<kbd>${x}</kbd>`).join(' ')} styrer</span><span><kbd>${g}</kbd> kuler, <kbd>${mi}</kbd> missil</span><span><kbd>${s}</kbd> spesialvåpen</span></div>`;
+  $('#how').innerHTML=(m==='facing'?'<span class="touch">Sitt på hver deres side av skjermen. Hold begge pilene inne for å fly framover. Skyt boksene i midten og bruk det du får med S.</span>'
+    :'<span class="touch">Skyt boksene i midten og bruk det du får med spesialvåpen-tasten.</span><div class="how">'+keys('1P, til venstre',['W','A','S','D'],'F','G','H')+keys('2P, til høyre',['↑','←','↓','→'],',','.','-')+'</div>');
+  lift();layout();
+}
+const show=(t,s,go,res)=>{$('#ttl').textContent=t;$('#sub').textContent=s;$('#start').textContent=go;$('#resume').hidden=!res;menu.hidden=false;lift()};
+function start(){reset();menu.hidden=true;G.state='count';G.count=3;document.activeElement?.blur()}
+function pause(){G.back=G.state;G.state='pause';show('Pause','Kampen venter på dere.','Ny kamp',true)}
+function resume(){menu.hidden=true;G.state='count';G.count=G.back==='count'?G.count:3;document.activeElement?.blur()}
+function finish(){
+  const a=G.p[1].lives,b=G.p[2].lives; G.state='over';
+  show(a===b?'Uavgjort':(a>b?'1P':'2P')+' vant!',a===b?'Begge mistet det siste skipet samtidig.':`${Math.max(a,b)} skip igjen.`,'Ny kamp',false);
+}
+$('#start').addEventListener('click',start);$('#resume').addEventListener('click',resume);
+$('#pause').addEventListener('click',()=>{if(G.state==='play'||G.state==='count')pause()});
+for(const b of $$('.seg button')) b.addEventListener('click',()=>setMode(b.dataset.m));
+const root=document.documentElement,rq=root.requestFullscreen||root.webkitRequestFullscreen; if(!rq) $('#full').hidden=true;
+$('#full').addEventListener('click',async()=>{try{document.fullscreenElement||document.webkitFullscreenElement?await (document.exitFullscreen||document.webkitExitFullscreen).call(document):await rq.call(root)}catch{$('#full').textContent='Fullskjerm er sperret her'}});
+
+let saved=null;try{saved=localStorage.getItem('romduell-oppsett')}catch{}
+reset();setMode(saved==='facing'||saved==='sideways'?saved:matchMedia('(hover:hover) and (pointer:fine)').matches?'sideways':'facing');
+const ro=new ResizeObserver(layout);ro.observe(board);
+let last=0;
+function frame(now){
+  const dt=Math.min(.033,(now-last)/1000||0);last=now;
+  if(G.state==='count'&&(G.count-=dt)<=0) G.state='play';
+  if(G.state==='play'||G.state==='count'||G.state==='menu') step(dt);
+  draw();hud();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
