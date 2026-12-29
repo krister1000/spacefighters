@@ -122,7 +122,7 @@ const T={
   lives:3, hull:3,            // skip per spiller, kuletreff per skip
   ship:.68,                   // størrelse på skipene (1 = første versjon)
   drift:.14,                  // hvor fort skipet glir tilbake på iPad, andel av toppfart
-  gunEvery:.32,               // sekunder mellom kuler når knappen holdes inne
+  gunEvery:.32, gunTap:.18,   // sekunder mellom kuler når knappen holdes inne, og når man trykker raskt
   missileReload:5,            // sekunder
   effect:5,                   // slim, forstørrelse, hacking, meteorstorm
   shield:6, triple:6, homing:2, // skjold (s), trippelskudd (s), antall målsøkende missiler
@@ -132,7 +132,7 @@ const T={
   beamCharge:.7, beam:2       // megastrålen: oppladning og varighet i sekunder
 };
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-const cv=$('#cv'),ctx=cv.getContext('2d'),board=$('#board'),TAU=Math.PI*2;
+const menu=$('#menu'),cv=$('#cv'),ctx=cv.getContext('2d'),board=$('#board'),TAU=Math.PI*2;
 const C={1:'#5fe0c0',2:'#ff7d6b',sun:'#ffd23f',cream:'#fff4dc',ink:'#1d0f22',slime:'#a6e22e',alien:'#c7a6ff'};
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
@@ -207,7 +207,7 @@ function paintSky(){
 }
 
 /* ---------- Spilltilstand ---------- */
-const player=id=>({id,f:id===1?-1:1,x:W/2,d:0,vx:0,vd:0,hull:T.hull,lives:T.lives,charge:0,cool:0,gun:1,inv:0,safe:0,dead:0,zap:0,scale:T.ship,bonus:null,sup:false,beam:null,homing:0,fx:{slime:0,big:0,hack:0,storm:0,shield:0,triple:0},stormT:0,msg:null});
+const player=id=>({id,f:id===1?-1:1,x:W/2,d:0,vx:0,vd:0,hull:T.hull,lives:T.lives,charge:0,cool:0,gun:1,inv:0,safe:0,dead:0,zap:0,scale:T.ship,tap:{},bonus:null,sup:false,beam:null,homing:0,fx:{slime:0,big:0,hack:0,storm:0,shield:0,triple:0},stormT:0,msg:null});
 const G={state:'menu',t:0,count:0,over:0,belt:0,shake:0,shots:[],bits:[],boxes:[],ev:null,next:0,p:{1:player(1),2:player(2)}};
 const reset=()=>{G.p={1:player(1),2:player(2)};G.shots=[];G.bits=[];G.boxes=[0,1,2,3].map(()=>({hp:T.boxHits,off:0}));G.over=0;G.shake=0;G.ev=null;G.next=T.evFirst};
 const sy=q=>home(q.id)+q.f*q.d, foe=q=>G.p[3-q.id];
@@ -218,7 +218,7 @@ const say=(q,s,col)=>q.msg={s,t:1.9,col:col||C.cream};
 const held={1:{},2:{}}; // held[spiller][handling] = Set av kilder
 const hold=(p,a,src,on)=>{const s=held[p][a]||(held[p][a]=new Set());on?s.add(src):s.delete(src)};
 const is=(p,a)=>(held[p][a]?.size||0)>0;
-const lift=()=>{held[1]={};held[2]={};for(const b of $$('.btn.on'))b.classList.remove('on')};
+const lift=()=>{fingers.clear();held[1]={};held[2]={};for(const b of $$('.btn.on'))b.classList.remove('on')};
 /* Taster peker i skjermretning og oversettes etter oppsett */
 const DIR={KeyW:[1,'up'],KeyA:[1,'left'],KeyS:[1,'down'],KeyD:[1,'right'],ArrowUp:[2,'up'],ArrowLeft:[2,'left'],ArrowDown:[2,'down'],ArrowRight:[2,'right']};
 const ACT={KeyF:[1,'gun'],KeyG:[1,'missile'],KeyH:[1,'special'],Comma:[2,'gun'],Period:[2,'missile'],Slash:[2,'special']};
@@ -226,11 +226,40 @@ const toAct=(p,dir)=>mode==='facing'
   ?{left:'xm',right:'xp',up:p===1?'fwd':'back',down:p===1?'back':'fwd'}[dir]
   :{up:'xm',down:'xp',right:p===1?'fwd':'back',left:p===1?'back':'fwd'}[dir];
 const sideAct=(p,k)=>(k==='L')===(p===1)?'xm':'xp';
-function press(p,k){ if(G.state==='play'){ if(k==='special')useSpecial(G.p[p]); if(k==='missile')fireMissile(G.p[p]); } }
-for(const b of $$('.btn')){
-  const p=+b.dataset.p,k=b.dataset.k,a=k==='L'||k==='R'?sideAct(p,k):k;
-  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{} hold(p,a,'b'+e.pointerId,true);if(k==='L'||k==='R')hold(p,k,e.pointerId,true);b.classList.add('on');press(p,k)});
-  for(const t of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t,e=>{hold(p,a,'b'+e.pointerId,false);if(k==='L'||k==='R')hold(p,k,e.pointerId,false);if(!is(p,a))b.classList.remove('on')});
+/* Et trykk huskes til spillet har brukt det, så korte trykk aldri blir borte */
+function press(p,a){
+  const q=G.p[p]; if(a==='xm'||a==='xp') q.tap[a]=.09; if(a==='gun') q.tap.gun=.35;
+  if(G.state!=='play'||q.dead>0) return;
+  if(a==='special'){if(!q.sup&&!q.bonus&&!q.msg)say(q,'Ingen bonus ennå');useSpecial(q)}
+  if(a==='missile'){if(q.charge<1&&!q.msg)say(q,'Missilet lader');fireMissile(q)}
+}
+const BTN=$$('.btn').map(el=>{const p=+el.dataset.p,k=el.dataset.k;return {el,p,a:k==='L'||k==='R'?sideAct(p,k):k}});
+const down=(b,src)=>{hold(b.p,b.a,src,true);b.el.classList.add('on');press(b.p,b.a)};
+const up=(b,src)=>{hold(b.p,b.a,src,false);if(!is(b.p,b.a))b.el.classList.remove('on')};
+/* Berøring: leses samlet for hele skjermen. Nærmeste knapp vinner, også når fingeren treffer litt utenfor */
+const fingers=new Map(), stage=$('#stage');
+function near(x,y){
+  let best=null,d=3.2*u;
+  for(const b of BTN){const r=b.el.getBoundingClientRect(),e=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(e<d){d=e;best=b}}
+  return best;
+}
+function touch(e){
+  if(!menu.hidden) return; e.preventDefault();
+  const now=new Set([...e.touches].map(t=>t.identifier));
+  for(const [id,b] of fingers) if(!now.has(id)){fingers.delete(id);if(b)up(b,'t'+id)}
+  if(e.type==='touchend'||e.type==='touchcancel') return;
+  for(const t of e.changedTouches){
+    if(fingers.get(t.identifier)) continue;
+    if(e.type==='touchstart'&&t.target.closest?.('#pause')){pause();return}
+    const b=near(t.clientX,t.clientY); fingers.set(t.identifier,b); if(b) down(b,'t'+t.identifier);
+  }
+}
+for(const t of ['touchstart','touchmove','touchend','touchcancel']) stage.addEventListener(t,touch,{passive:false});
+/* Mus, og berøring i nettlesere uten touch-hendelser */
+for(const b of BTN){
+  const skip=e=>e.pointerType==='touch'&&'ontouchstart' in window;
+  b.el.addEventListener('pointerdown',e=>{if(skip(e)) return;e.preventDefault();try{b.el.setPointerCapture(e.pointerId)}catch{} down(b,'m'+e.pointerId)});
+  for(const t of ['pointerup','pointercancel','lostpointercapture']) b.el.addEventListener(t,e=>{if(!skip(e))up(b,'m'+e.pointerId)});
 }
 for(const t of ['keydown','keyup']) addEventListener(t,e=>{
   if(e.metaKey||e.ctrlKey||e.altKey) return; const on=t==='keydown';
@@ -246,7 +275,7 @@ for(const t of ['contextmenu','gesturestart','dblclick']) document.addEventListe
 
 /* ---------- Våpen ---------- */
 function fireGun(q){
-  if(q.cool>0) return; q.cool=T.gunEvery; q.gun=-q.gun;
+  if(q.cool>(q.tap.gun>0?T.gunEvery-T.gunTap:0)) return; q.cool=T.gunEvery; q.tap.gun=0; q.gun=-q.gun;
   const v=L*.95,y=sy(q)+q.f*7*q.scale,one=(x,vx)=>G.shots.push({k:'b',o:q.id,x,y,vx,vy:q.f*v,r:1});
   if(q.fx.triple>0){one(q.x,0);one(q.x-3,-v*.17);one(q.x+3,v*.17)} else one(q.x+q.gun*(q.id===1?6.5:8)*q.scale,0);
 }
@@ -342,11 +371,11 @@ function step(dt){
     for(const k in q.fx) q.fx[k]=Math.max(0,q.fx[k]-dt);
     for(const k of ['cool','inv','safe','zap']) q[k]=Math.max(0,q[k]-dt);
     if(live) q.charge=Math.min(1,q.charge+dt/T.missileReload);
-    const {slime,big,hack}=q.fx, both=mode==='facing'&&is(q.id,'xm')&&is(q.id,'xp');
-    let mx=is(q.id,'xp')-is(q.id,'xm'), mf=both?1:is(q.id,'fwd')-is(q.id,'back');
+    const {slime,big,hack}=q.fx, xm=is(q.id,'xm')||q.tap.xm>0, xp=is(q.id,'xp')||q.tap.xp>0, both=mode==='facing'&&xm&&xp;
+    let mx=xp-xm, mf=both?1:is(q.id,'fwd')-is(q.id,'back');
     if(hack>0){mx=-mx;mf=-mf}
     q.scale+=(T.ship*(big>0?1.75:1)-q.scale)*Math.min(1,dt*6);
-    const top=(30+W*.32)*(slime>0?.35:1)*(big>0?.75:1)*(q.beam?.45:1), grip=big>0?2.2:slime>0?6:11;
+    const top=(30+W*.32)*(slime>0?.35:1)*(big>0?.75:1)*(q.beam?.45:1), grip=big>0?2.2:slime>0?6:18;
     q.vx+=(mx*top-q.vx)*Math.min(1,dt*grip);
     let td=mf*top*.6; if(!mf&&mode==='facing') td=-Math.min(q.d*3,top*T.drift);  // på iPad glir skipet tilbake når du slipper
     q.vd+=(td-q.vd)*Math.min(1,dt*(q.zap>0?3:grip));
@@ -354,7 +383,8 @@ function step(dt){
     q.d+=q.vd*dt; if(q.d<0){q.d=0;q.vd=Math.max(0,q.vd)}
     const lim=Math.abs(wallY(q.id,q.x,G.t)-home(q.id))-8*q.scale-1;
     if(q.d>Math.max(0,lim)){ q.d=Math.max(0,lim); if(lim>0||mf>0){q.vd=-top*.8; if(q.zap<=0&&live){q.zap=.9;boom(q.x,wallY(q.id,q.x,G.t),14,[C.sun,C.cream],30);if(q.safe<=0)say(q,'Støt!',C.sun);hit(q)}} }
-    if(live&&q.dead<=0&&is(q.id,'gun')) fireGun(q);
+    if(live&&q.dead<=0&&(is(q.id,'gun')||q.tap.gun>0)) fireGun(q);
+    for(const k in q.tap) q.tap[k]-=dt;
     if(q.fx.storm>0&&(q.stormT-=dt)<=0){
       q.stormT=.38*100/Math.max(80,W); const e=foe(q),x=rand(4,W-4);
       G.shots.push({k:'r',o:q.id,x,y:L/2+q.f*rand(0,6),vx:(e.x-x)*rand(0,.5),vy:q.f*L*rand(.24,.4),r:rand(2,4),junk:Math.random()<.4,a:rand(0,TAU),va:rand(-3,3),sh:Array.from({length:8},()=>rand(.75,1.1))});
@@ -481,7 +511,6 @@ function hud(){
 }
 
 /* ---------- Flyt ---------- */
-const menu=$('#menu');
 function setMode(m){
   mode=m;board.className=m;try{localStorage.setItem('romduell-oppsett',m)}catch{}
   for(const b of $$('.seg button')) b.setAttribute('aria-pressed',String(b.dataset.m===m));
