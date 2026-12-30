@@ -529,6 +529,17 @@ function hud(){
     const l=$(`.side[data-p="${p}"] .lives`); if(l.dataset.n!==String(q.lives)){l.dataset.n=q.lives;l.setAttribute('aria-label',q.lives+' skip igjen');l.innerHTML=Array.from({length:T.lives},(_,i)=>`<img alt="" src="${SPR[p].src}" class="${i<q.lives?'':'gone'}">`).join('')}}
 }
 
+/* ---------- Musikk ----------
+   Hver nye kamp får en tilfeldig låt, aldri den samme to ganger på rad. Legg til flere filnavn her. */
+const SONGS=['Drone of the Future.mp3','Floating Frequencies 1.mp3','Floating Space.mp3'];
+const music=new Audio(); music.loop=true; let song=-1;
+const playMusic=()=>{if(song>=0) music.play().catch(()=>{})};
+function newSong(){
+  const o=SONGS.map((_,i)=>i).filter(i=>i!==song||SONGS.length<2); song=o[Math.floor(Math.random()*o.length)];
+  music.src=encodeURI(SONGS[song]); playMusic();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)music.pause();else if(G.state==='play'||G.state==='count')playMusic()});
+
 /* ---------- Flyt ---------- */
 function setMode(m){
   mode=m;board.className=m;try{localStorage.setItem('romduell-oppsett',m)}catch{}
@@ -541,11 +552,11 @@ function setMode(m){
   lift();layout();
 }
 const show=(t,s,go,res)=>{$('#ttl').textContent=t;$('#sub').textContent=s;$('#start').textContent=go;$('#resume').hidden=!res;menu.hidden=false;lift()};
-function start(){reset();menu.hidden=true;G.state='count';G.count=3;document.activeElement?.blur()}
-function pause(){G.back=G.state;G.state='pause';show('Pause','Kampen venter på dere.','Ny kamp',true)}
-function resume(){menu.hidden=true;G.state='count';G.count=G.back==='count'?G.count:3;document.activeElement?.blur()}
+function start(){reset();newSong();menu.hidden=true;G.state='count';G.count=3;document.activeElement?.blur()}
+function pause(){music.pause();G.back=G.state;G.state='pause';show('Pause','Kampen venter på dere.','Ny kamp',true)}
+function resume(){playMusic();menu.hidden=true;G.state='count';G.count=G.back==='count'?G.count:3;document.activeElement?.blur()}
 function finish(){
-  const a=G.p[1].lives,b=G.p[2].lives; G.state='over';
+  const a=G.p[1].lives,b=G.p[2].lives; G.state='over'; music.pause();
   show(a===b?'Uavgjort':(a>b?'1P':'2P')+' vant!',a===b?'Begge mistet det siste skipet samtidig.':`${Math.max(a,b)} skip igjen.`,'Ny kamp',false);
 }
 $('#start').addEventListener('click',start);$('#resume').addEventListener('click',resume);
